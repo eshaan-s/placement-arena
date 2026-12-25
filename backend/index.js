@@ -80,6 +80,14 @@ app.post("/api/answer", async (req, res) => {
         });
     }
 
+    if (interview.isEvaluating) {
+        return res.status(409).json({
+            error: "Your previous answer is still being evaluated. Please wait."
+        });
+    }
+
+    interview.isEvaluating = true;
+
     console.log("Question:", interview.currentQuestion);
     console.log("Answer:", answer);
 
@@ -215,8 +223,11 @@ app.post("/api/answer", async (req, res) => {
         console.error("Gemini error:", error);
 
         res.status(500).json({
-            error: "Failed to evaluate answer."
+            error: "Failed to evaluate answer. Check the backend terminal for details."
         });
+
+    } finally {
+        interview.isEvaluating = false;
     }
 });
 

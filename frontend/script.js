@@ -34,6 +34,7 @@ let currentQuestionNumber = 0;
 let totalQuestions = 5;
 let nextQuestion = "";
 let finalResults = null;
+let isSubmitting = false;
 
 
 // ===============================
@@ -91,7 +92,11 @@ startButton.addEventListener("click", async () => {
 // SUBMIT ANSWER
 // ===============================
 
+
+
 submitButton.addEventListener("click", async () => {
+
+    if (isSubmitting) return;
 
     const answer = answerInput.value;
 
@@ -100,15 +105,16 @@ submitButton.addEventListener("click", async () => {
         return;
     }
 
+    isSubmitting = true;
+    submitButton.disabled = true;
+
     try {
 
         const response = await fetch("http://localhost:3000/api/answer", {
             method: "POST",
-
             headers: {
                 "Content-Type": "application/json"
             },
-
             body: JSON.stringify({
                 answer: answer
             })
@@ -116,9 +122,22 @@ submitButton.addEventListener("click", async () => {
 
         const data = await response.json();
 
+        if (!response.ok) {
+            throw new Error(data.error || "Answer evaluation failed.");
+        }
+
+        if (
+            typeof data.score !== "number" ||
+            !data.feedback ||
+            !Array.isArray(data.strengths) ||
+            !Array.isArray(data.improvements)
+        ) {
+            throw new Error("Gemini returned an incomplete evaluation. Please retry.");
+        }
+
         console.log("ANSWER RESPONSE:", data);
 
-        // Store the next question
+        // Store next question
         nextQuestion = data.nextQuestion;
 
         if (data.final) {
@@ -127,63 +146,51 @@ submitButton.addEventListener("click", async () => {
 
         console.log("NEXT QUESTION STORED:", nextQuestion);
 
-        // Display score
+        // Display score and feedback
         score.textContent = `${data.score}/10`;
-
-        // Display feedback
         feedback.textContent = data.feedback;
-
 
         // Display strengths
         strengths.innerHTML = "";
 
         data.strengths.forEach((item) => {
-
             const li = document.createElement("li");
-
             li.textContent = item;
-
             strengths.appendChild(li);
         });
-
 
         // Display improvements
         improvements.innerHTML = "";
 
         data.improvements.forEach((item) => {
-
             const li = document.createElement("li");
-
             li.textContent = item;
-
             improvements.appendChild(li);
         });
-
 
         // Show feedback
         feedbackCard.classList.remove("hidden");
 
-
         // Prevent changing answer after submission
         answerInput.disabled = true;
-        submitButton.disabled = true;
 
-
-        // Final question
-        if (data.final) {
-
-            nextButton.textContent = "View Results";
-
-        } else {
-
-            nextButton.textContent = "Next Question";
-        }
+        // Update next button
+        nextButton.textContent = data.final
+            ? "View Results"
+            : "Next Question";
 
     } catch (error) {
 
         console.error("Error submitting answer:", error);
+        alert(error.message || "Failed to submit answer.");
 
-        alert("Failed to submit answer.");
+    } finally {
+
+        isSubmitting = false;
+
+        if (feedbackCard.classList.contains("hidden")) {
+            submitButton.disabled = false;
+        }
     }
 });
 
